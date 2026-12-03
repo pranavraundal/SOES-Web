@@ -111,7 +111,7 @@ const DEFAULT_BLOGS = [
     id: 'blog-1',
     title: 'How to Claim ₹78,000 PM Surya Ghar Subsidy in Maharashtra (2026 Guide)',
     category: 'Subsidy Guide',
-    image: 'https://images.unsplash.com/photo-1508514177221-188b1cf16e9d?auto=format&fit=crop&w=900&q=80',
+    image: 'https://drive.google.com/file/d/18V5xPWVA7NeA9yJNGXPqm1U548cS9s3r/view?usp=sharing',
     content:
       'Under the PM Surya Ghar: Muft Bijli Yojana, residential homeowners across Maharashtra can receive ₹30,000 per kW for the first 2 kW and ₹18,000 for the 3rd kW—up to ₹78,000 directly into their bank account via DBT.\n\nStep 1: Register on the National Portal with your MSEDCL Consumer Number.\nStep 2: Choose an MNRE-empaneled EPC partner like SOLAR OPTICS ENERGY SOLUTIONS.\nStep 3: After net-meter commissioning, submit your bank details for direct subsidy disbursement within 30 days.'
   },
@@ -119,7 +119,7 @@ const DEFAULT_BLOGS = [
     id: 'blog-2',
     title: 'MSEDCL Net Metering Explained: Turn Your Roof Into a Zero-Bill Power Plant',
     category: 'Net Metering',
-    image: 'https://images.unsplash.com/photo-1559302504-64aae6ca6b6d?auto=format&fit=crop&w=900&q=80',
+    image: 'https://drive.google.com/file/d/1RKtvs7LZyBywFSbnA9wij-4S3IQ-Iv0X/view?usp=sharing',
     content:
       'With MSEDCL bi-directional net metering, excess solar electricity exported to the grid during sunny afternoons is credited against your evening and night consumption.\n\nAt the end of the billing cycle, you only pay for net imported units—slashing monthly electricity bills by up to 90% across Nashik, Pune, Kolhapur, Nagpur, and Mumbai.'
   },
@@ -127,7 +127,7 @@ const DEFAULT_BLOGS = [
     id: 'blog-3',
     title: 'TOPCon Bifacial vs Mono PERC Solar Panels: Which Gives Better ROI?',
     category: 'Technology',
-    image: 'https://images.unsplash.com/photo-1611365892117-00ac5ef43c90?auto=format&fit=crop&w=900&q=80',
+    image: 'https://drive.google.com/file/d/1L-BvjFqXFHr3cyXwOk2Wb3UKtHZzXbYH/view?usp=sharing',
     content:
       'N-Type TOPCon Bifacial solar modules capture sunlight from both the front and rear surfaces, generating up to 12% more units in high-temperature Maharashtra summers compared to older Mono PERC panels, backed by a 25-year linear power output warranty.'
   }
@@ -139,7 +139,7 @@ const DEFAULT_FEEDBACKS = [
     name: 'Rajeshwar Deshmukh',
     city: 'Nashik',
     system: '5 kW TOPCon On-Grid',
-    image: 'https://images.unsplash.com/photo-1509391366360-2e959784a276?auto=format&fit=crop&w=800&q=80',
+    image: 'https://drive.google.com/file/d/1dvrgrVvCgaQaceXLfVOIOVv9hN90FNS-/view?usp=sharing',
     quote:
       'Our monthly MSEDCL bill dropped from ₹5,800 to ₹140! Solar Optics Energy Solutions handled the entire ₹78,000 subsidy and net-meter paperwork smoothly.'
   },
@@ -148,7 +148,7 @@ const DEFAULT_FEEDBACKS = [
     name: 'Snehal & Amit Kulkarni',
     city: 'Pune',
     system: '3 kW Rooftop Solar',
-    image: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=800&q=80',
+    image: 'https://drive.google.com/file/d/1aYoqIfKEcj1ZU8HJsZiFTAuIvC4Bu3SN/view?usp=sharing',
     quote:
       'Very neat galvanized structure and zero-hassle installation in just 2 days. Truly Maharashtra’s trusted solar company.'
   },
@@ -157,7 +157,7 @@ const DEFAULT_FEEDBACKS = [
     name: 'Dr. Pravin Patil',
     city: 'Kolhapur',
     system: '6 kW Bifacial System',
-    image: 'https://images.unsplash.com/photo-1592833159155-c62df1b65634?auto=format&fit=crop&w=800&q=80',
+    image: 'https://drive.google.com/file/d/1sf8P9w6bplsDc7t05P6GH_GH9ma5Gn67/view?usp=sharing',
     quote:
       'Professional 3D shadow analysis before installation and transparent pricing. Highly recommended for homeowners across Maharashtra.'
   }
@@ -1259,7 +1259,7 @@ export default function App() {
       category: blogCat.trim(),
       image:
         blogImg.trim() ||
-        'https://images.unsplash.com/photo-1508514177221-188b1cf16e9d?auto=format&fit=crop&w=900&q=80',
+        'https://drive.google.com/file/d/19PRNsrsP-RR-KFGGew8Q_dZNGhW4emuz/view?usp=sharing',
       content: blogContent.trim()
     };
     if (editBlogId) {
@@ -1284,7 +1284,7 @@ export default function App() {
       system: fbSystem.trim(),
       image:
         fbImg.trim() ||
-        'https://images.unsplash.com/photo-1509391366360-2e959784a276?auto=format&fit=crop&w=800&q=80',
+        'https://drive.google.com/file/d/1xzwMEih6KF6qmu5XwX-J0-4fowMJ6KWr/view?usp=sharing',
       quote: fbQuote.trim()
     };
     setFeedbacks((prev) => [payload, ...prev]);
@@ -1755,7 +1755,7 @@ export default function App() {
                 <div className="lg:col-span-5">
                   <div className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white bg-[#1B4332]">
                     <img
-                      src="https://images.unsplash.com/photo-1509391366360-2e959784a276?auto=format&fit=crop&w=1000&q=80"
+                      src="https://drive.google.com/file/d/1xzwMEih6KF6qmu5XwX-J0-4fowMJ6KWr/view?usp=sharing"
                       onError={(e) => {
                         e.currentTarget.src =
                           'https://placehold.co/800x900/1B4332/F5F7F2?text=Solar+Optics+Rooftop+Solar';
@@ -2645,7 +2645,7 @@ export default function App() {
               <div className="grid grid-cols-1 md:grid-cols-12">
                 <div className="md:col-span-5 relative min-h-[240px] md:min-h-[540px] bg-[#E8EDE5] overflow-hidden">
                   <img
-                    src="https://images.unsplash.com/photo-1613665813446-82a78c468a1d?auto=format&fit=crop&w=900&q=85"
+                    src="https://drive.google.com/file/d/1d5k--DeXgWU-3GuxPtegaAjOM56OCz3k/view?usp=sharing"
                     onError={(e) => {
                       e.currentTarget.src =
                         'https://placehold.co/600x800/1B4332/F5F7F2?text=Happy+Indian+Family+Rooftop+Solar';
