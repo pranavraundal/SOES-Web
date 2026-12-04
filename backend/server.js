@@ -20,6 +20,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(
   helmet({
     contentSecurityPolicy: false,
@@ -157,7 +158,7 @@ app.post('/api/auth/send-otp', authLimiter, async (req, res) => {
     res.json({
       success: true,
       message: 'OTP sent successfully. Valid for 5 minutes.',
-      ...(!process.env.SMS_API_KEY ? { demoOtp: otp } : {})
+      ...(!process.env.SMS_API_KEY && !process.env.VERCEL && process.env.NODE_ENV !== 'production' ? { demoOtp: otp } : {})
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -166,7 +167,10 @@ app.post('/api/auth/send-otp', authLimiter, async (req, res) => {
 
 app.post('/api/auth/verify-otp', authLimiter, async (req, res) => {
   try {
-    const { identifier, otp, name } = req.body;
+    const { identifier, otp, name } = req.body || {};
+    if (typeof identifier !== 'string' || !identifier.trim() || !otp) {
+      return res.status(400).json({ error: 'Identifier and OTP are required.' });
+    }
     const normalized = identifier.trim().toLowerCase();
 
     if (isDbConnected()) {
@@ -262,8 +266,11 @@ app.post('/api/auth/verify-otp', authLimiter, async (req, res) => {
 // ============================================================================
 app.post('/api/auth/signup', authLimiter, async (req, res) => {
   try {
-    const { name, identifier, password } = req.body;
-    if (!password || password.length < 6 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+    const { name, identifier, password } = req.body || {};
+    if (typeof identifier !== 'string' || !identifier.trim()) {
+      return res.status(400).json({ error: 'Mobile number or email is required.' });
+    }
+    if (typeof password !== 'string' || password.length < 6 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
       return res.status(400).json({ error: 'Password needs 6+ chars, 1 uppercase letter & 1 number.' });
     }
     const normalized = identifier.trim().toLowerCase();
@@ -304,7 +311,10 @@ app.post('/api/auth/signup', authLimiter, async (req, res) => {
 
 app.post('/api/auth/login', authLimiter, async (req, res) => {
   try {
-    const { identifier, password } = req.body;
+    const { identifier, password } = req.body || {};
+    if (typeof identifier !== 'string' || !identifier.trim() || typeof password !== 'string' || !password) {
+      return res.status(400).json({ error: 'Identifier and password are required.' });
+    }
     const normalized = identifier.trim().toLowerCase();
 
     if (isDbConnected()) {
@@ -522,15 +532,19 @@ app.get('/api/blogs', async (req, res) => {
   res.json(memoryStore.blogs);
 });
 app.post('/api/blogs', verifyAdmin, async (req, res) => {
-  if (isDbConnected()) return res.status(201).json(await Blog.create(req.body));
-  const blog = { _id: 'blog-' + Date.now(), ...req.body, updatedAt: new Date() };
+  const { title, category, image, content } = req.body || {};
+  const payload = { title, category, image, content, updatedAt: new Date() };
+  if (isDbConnected()) return res.status(201).json(await Blog.create(payload));
+  const blog = { _id: 'blog-' + Date.now(), ...payload };
   memoryStore.blogs.unshift(blog);
   res.status(201).json(blog);
 });
 app.put('/api/blogs/:id', verifyAdmin, async (req, res) => {
-  if (isDbConnected()) return res.json(await Blog.findByIdAndUpdate(req.params.id, req.body, { new: true }));
+  const { title, category, image, content } = req.body || {};
+  const payload = { title, category, image, content, updatedAt: new Date() };
+  if (isDbConnected()) return res.json(await Blog.findByIdAndUpdate(req.params.id, payload, { new: true }));
   const idx = memoryStore.blogs.findIndex((b) => b._id === req.params.id);
-  if (idx !== -1) memoryStore.blogs[idx] = { ...memoryStore.blogs[idx], ...req.body, updatedAt: new Date() };
+  if (idx !== -1) memoryStore.blogs[idx] = { ...memoryStore.blogs[idx], ...payload };
   res.json(memoryStore.blogs[idx] || null);
 });
 app.delete('/api/blogs/:id', verifyAdmin, async (req, res) => {
@@ -547,8 +561,10 @@ app.get('/api/feedbacks', async (req, res) => {
   res.json(memoryStore.feedbacks);
 });
 app.post('/api/feedbacks', verifyAdmin, async (req, res) => {
-  if (isDbConnected()) return res.status(201).json(await Feedback.create(req.body));
-  const fb = { _id: 'fb-' + Date.now(), ...req.body, createdAt: new Date() };
+  const { name, city, system, image, quote } = req.body || {};
+  const payload = { name, city, system, image, quote };
+  if (isDbConnected()) return res.status(201).json(await Feedback.create(payload));
+  const fb = { _id: 'fb-' + Date.now(), ...payload, createdAt: new Date() };
   memoryStore.feedbacks.unshift(fb);
   res.status(201).json(fb);
 });
@@ -584,24 +600,30 @@ app.all('/api/*', (req, res) => {
 const frontendDistPath = path.join(__dirname, '../frontend/dist');
 const frontendPublicPath = path.join(__dirname, '../frontend/public');
 
-app.get('/robots.txt', (req, res) => {
-  const distRobots = path.join(frontendDistPath, 'robots.txt');
-  const publicRobots = path.join(frontendPublicPath, 'robots.txt');
-  const target = fs.existsSync(distRobots) ? distRobots : publicRobots;
-  res.type('text/plain; charset=utf-8').sendFile(target);
-});
+if (fs.existsSync(frontendDistPath) || fs.existsSync(frontendPublicPath)) {
+  app.get('/robots.txt', (req, res, next) => {
+    const distRobots = path.join(frontendDistPath, 'robots.txt');
+    const publicRobots = path.join(frontendPublicPath, 'robots.txt');
+    const target = fs.existsSync(distRobots) ? distRobots : fs.existsSync(publicRobots) ? publicRobots : null;
+    if (!target) return next();
+    res.type('text/plain; charset=utf-8').sendFile(target);
+  });
 
-app.get('/sitemap.xml', (req, res) => {
-  const distSitemap = path.join(frontendDistPath, 'sitemap.xml');
-  const publicSitemap = path.join(frontendPublicPath, 'sitemap.xml');
-  const target = fs.existsSync(distSitemap) ? distSitemap : publicSitemap;
-  res.type('application/xml; charset=utf-8').sendFile(target);
-});
+  app.get('/sitemap.xml', (req, res, next) => {
+    const distSitemap = path.join(frontendDistPath, 'sitemap.xml');
+    const publicSitemap = path.join(frontendPublicPath, 'sitemap.xml');
+    const target = fs.existsSync(distSitemap) ? distSitemap : fs.existsSync(publicSitemap) ? publicSitemap : null;
+    if (!target) return next();
+    res.type('application/xml; charset=utf-8').sendFile(target);
+  });
+}
 
-app.use(express.static(frontendDistPath));
-app.get('*', (req, res) => {
-  res.sendFile(path.join(frontendDistPath, 'index.html'));
-});
+if (fs.existsSync(frontendDistPath)) {
+  app.use(express.static(frontendDistPath));
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(frontendDistPath, 'index.html'));
+  });
+}
 
 // ============================================================================
 // CONNECT MONGODB (OPTIONAL) & START SERVER ON PORT 3000
@@ -616,6 +638,10 @@ if (mongoUri) {
   console.warn('⚠️ MONGO_URI not set — running with in-memory fallback store');
 }
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Solar Optics server running on http://0.0.0.0:${PORT}`);
-});
+if (!process.env.VERCEL && require.main === module) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Solar Optics server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+module.exports = app;
