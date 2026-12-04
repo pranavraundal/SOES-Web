@@ -1,0 +1,19 @@
+{
+  "name": "solar-optics-monorepo",
+  "version": "1.1.0",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "build:frontend": "npm run build --workspace=solar-optics-frontend",
+    "build": "npm run build:frontend",
+    "dev": "npm run build:frontend && node backend/server.js",
+    "start": "node backend/server.js",
+    "lint": "node --check backend/server.js"
+  },
+  "dependencies": {
+    "react-helmet-async": "^3.2.0"
+  }
+}

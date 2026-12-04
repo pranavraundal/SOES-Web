@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Helmet } from 'react-helmet-async';
 import {
   MapPin,
   Menu,
@@ -37,7 +38,7 @@ import {
 //   const API_BASE_URL = 'http://localhost:5000/api';
 // When deployed live on Render, change this to your Render URL + '/api':
 //   const API_BASE_URL = 'https://your-render-service.onrender.com/api';
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = '/api';
 
 const COMPANY_CONTACT = {
   phoneDisplay: '+91 8390538601',
@@ -588,6 +589,7 @@ const GoogleIcon = ({ className = 'w-5 h-5' }) => (
 export default function App() {
   // ---------------- CORE APP & NAVIGATION STATE ----------------
   const [activeView, setActiveView] = useState('public');
+  const [publicRoute, setPublicRoute] = useState('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentCity, setCurrentCity] = useState('Nashik');
   const [customLogo, setCustomLogo] = useState(() => loadLocal('so_custom_logo', ''));
@@ -701,19 +703,80 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.title = `SolarOptics | Get Zero Light Bill in ${currentCity}`;
-  }, [currentCity]);
+    const syncRouteFromLocation = () => {
+      const path = window.location.pathname.replace(/\/+$/, '') || '/';
+      const hash = window.location.hash;
 
-  useEffect(() => {
-    const checkHash = () => {
-      if (window.location.hash === '#admin' || window.location.pathname.endsWith('/admin')) {
+      if (hash === '#admin' || path === '/admin') {
         setActiveView('admin');
+        return;
+      }
+
+      setActiveView('public');
+
+      if (path === '/subsidy-calculator' || hash === '#subsidy-calculator') {
+        setPublicRoute('calculator');
+        setActiveBlog(null);
+        setTimeout(() => document.getElementById('subsidy-calculator')?.scrollIntoView({ behavior: 'smooth' }), 60);
+      } else if (path === '/reviews' || hash === '#feedback-section') {
+        setPublicRoute('reviews');
+        setActiveBlog(null);
+        setTimeout(() => document.getElementById('feedback-section')?.scrollIntoView({ behavior: 'smooth' }), 60);
+      } else if (path === '/blogs' || hash === '#blogs-section') {
+        setPublicRoute('blogs');
+        setActiveBlog(null);
+        setTimeout(() => document.getElementById('blogs-section')?.scrollIntoView({ behavior: 'smooth' }), 60);
+      } else if (path.startsWith('/blogs/')) {
+        const slugId = decodeURIComponent(path.replace('/blogs/', ''));
+        setPublicRoute('blog-detail');
+        const matched = blogs.find((b) => (b.id || b._id) === slugId);
+        if (matched) {
+          setActiveBlog(matched);
+        }
+      } else {
+        setPublicRoute('home');
+        setActiveBlog(null);
       }
     };
-    checkHash();
-    window.addEventListener('hashchange', checkHash);
-    return () => window.removeEventListener('hashchange', checkHash);
-  }, []);
+
+    syncRouteFromLocation();
+    window.addEventListener('hashchange', syncRouteFromLocation);
+    window.addEventListener('popstate', syncRouteFromLocation);
+    return () => {
+      window.removeEventListener('hashchange', syncRouteFromLocation);
+      window.removeEventListener('popstate', syncRouteFromLocation);
+    };
+  }, [blogs]);
+
+  const navigatePublicRoute = (route, path, sectionId) => {
+    setActiveView('public');
+    setActiveBlog(null);
+    setPublicRoute(route);
+    if (window.location.pathname !== path || window.location.hash) {
+      window.history.pushState(null, '', path);
+    }
+    if (sectionId) {
+      setTimeout(() => document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' }), 40);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const openBlog = (blog) => {
+    const blogId = blog.id || blog._id;
+    setActiveView('public');
+    setActiveBlog(blog);
+    setPublicRoute('blog-detail');
+    if (blogId) {
+      window.history.pushState(null, '', `/blogs/${encodeURIComponent(blogId)}`);
+    }
+  };
+
+  const closeBlog = () => {
+    setActiveBlog(null);
+    setPublicRoute('blogs');
+    window.history.pushState(null, '', '/blogs');
+  };
 
   // ---------------- LIFECYCLE: IP GEOLOCATION + NODE API FETCH ----------------
   useEffect(() => {
@@ -1000,7 +1063,7 @@ export default function App() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Could not send OTP.');
-        setDemoOtpCode('');
+        setDemoOtpCode(data.demoOtp || '');
       } else {
         const code = String(Math.floor(100000 + Math.random() * 900000));
         setDemoOtpCode(code);
@@ -1361,11 +1424,116 @@ export default function App() {
     );
   }, [bookings, loggedUser]);
 
+  const seoMeta = useMemo(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://YOUR_DOMAIN.com';
+
+    if (activeView === 'admin') {
+      return {
+        title: 'EPC Admin Portal | SolarOptics',
+        description: 'Internal operations dashboard for SOLAR OPTICS ENERGY SOLUTIONS.',
+        canonical: `${origin}/admin`,
+        robots: 'noindex, nofollow',
+        ogType: 'website',
+        jsonLd: null
+      };
+    }
+
+    if (activeBlog) {
+      const blogId = activeBlog.id || activeBlog._id || 'guide';
+      const shortTitle =
+        activeBlog.title.length > 46 ? `${activeBlog.title.slice(0, 43).trim()}...` : activeBlog.title;
+      const cleanDesc = (activeBlog.content || '').replace(/\s+/g, ' ').trim();
+      const description =
+        cleanDesc.length > 155 ? `${cleanDesc.slice(0, 152).trim()}...` : cleanDesc || 'Solar EPC guide by SolarOptics.';
+      return {
+        title: `${shortTitle} | SolarOptics`,
+        description,
+        canonical: `${origin}/blogs/${encodeURIComponent(blogId)}`,
+        robots: 'index, follow',
+        ogType: 'article',
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'Article',
+          headline: activeBlog.title,
+          description,
+          articleSection: activeBlog.category,
+          author: {
+            '@type': 'Organization',
+            name: 'SOLAR OPTICS ENERGY SOLUTIONS'
+          },
+          publisher: {
+            '@type': 'Organization',
+            name: 'SOLAR OPTICS ENERGY SOLUTIONS'
+          }
+        }
+      };
+    }
+
+    if (publicRoute === 'calculator') {
+      return {
+        title: 'PM Surya Ghar Subsidy Calculator | SolarOptics',
+        description:
+          'Calculate your exact PM Surya Ghar rooftop solar subsidy up to ₹78,000, recommended kW size, and annual MSEDCL bill savings in seconds.',
+        canonical: `${origin}/subsidy-calculator`,
+        robots: 'index, follow',
+        ogType: 'website',
+        jsonLd: null
+      };
+    }
+
+    if (publicRoute === 'reviews') {
+      return {
+        title: 'Verified Solar Customer Reviews | SolarOptics',
+        description:
+          'Read verified homeowner testimonials from Nashik, Pune, and Kolhapur saving up to 90% on MSEDCL bills with SolarOptics EPC installations.',
+        canonical: `${origin}/reviews`,
+        robots: 'index, follow',
+        ogType: 'website',
+        jsonLd: null
+      };
+    }
+
+    if (publicRoute === 'blogs') {
+      return {
+        title: 'Solar EPC Guides & Net Metering Blog | SolarOptics',
+        description:
+          'Explore expert guides on PM Surya Ghar subsidy claims, MSEDCL bi-directional net metering, and TOPCon bifacial solar panels in Maharashtra.',
+        canonical: `${origin}/blogs`,
+        robots: 'index, follow',
+        ogType: 'website',
+        jsonLd: null
+      };
+    }
+
+    return {
+      title: `SolarOptics – Rooftop Solar & Zero Bill in ${currentCity}`,
+      description: `Switch to rooftop solar in ${currentCity} with ₹0 down payment & up to ₹78,000 PM Surya Ghar subsidy. Book a free site survey with SolarOptics.`,
+      canonical: `${origin}/`,
+      robots: 'index, follow',
+      ogType: 'website',
+      jsonLd: null
+    };
+  }, [activeView, activeBlog, publicRoute, currentCity]);
+
   // ============================================================================
   // 7. RENDER UI
   // ============================================================================
   return (
     <div className="min-h-screen bg-[#F5F7F2] text-[#16261E] font-sans selection:bg-[#1B4332] selection:text-white">
+      <Helmet>
+        <title>{seoMeta.title}</title>
+        <meta name="description" content={seoMeta.description} />
+        <meta name="robots" content={seoMeta.robots} />
+        <link rel="canonical" href={seoMeta.canonical} />
+        <meta property="og:title" content={seoMeta.title} />
+        <meta property="og:description" content={seoMeta.description} />
+        <meta property="og:url" content={seoMeta.canonical} />
+        <meta property="og:type" content={seoMeta.ogType} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={seoMeta.title} />
+        <meta name="twitter:description" content={seoMeta.description} />
+        {seoMeta.jsonLd && <script type="application/ld+json">{JSON.stringify(seoMeta.jsonLd)}</script>}
+      </Helmet>
       {/* TOAST NOTIFICATIONS */}
       <div className="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none">
         {toasts.map((t) => (
@@ -1433,11 +1601,7 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-20">
             <button
-              onClick={() => {
-                setActiveView('public');
-                window.history.replaceState(null, '', window.location.pathname);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
+              onClick={() => navigatePublicRoute('home', '/', null)}
               className="flex items-center gap-3 group text-left cursor-pointer"
             >
               <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full shrink-0 transition-transform group-hover:scale-105 flex items-center justify-center">
@@ -1486,15 +1650,21 @@ export default function App() {
 
               <nav className="flex items-center gap-6">
                 <a
-                  href="#blogs-section"
-                  onClick={() => setActiveView('public')}
+                  href="/blogs"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigatePublicRoute('blogs', '/blogs', 'blogs-section');
+                  }}
                   className="text-[15px] font-medium text-[#2A3B32] hover:text-[#1B4332] transition-colors"
                 >
                   Blogs
                 </a>
                 <a
-                  href="#feedback-section"
-                  onClick={() => setActiveView('public')}
+                  href="/reviews"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigatePublicRoute('reviews', '/reviews', 'feedback-section');
+                  }}
                   className="text-[15px] font-medium text-[#2A3B32] hover:text-[#1B4332] transition-colors"
                 >
                   Customer Feedback
@@ -1557,20 +1727,22 @@ export default function App() {
         {mobileMenuOpen && (
           <div className="lg:hidden bg-[#F7F9F4] border-t border-[#95B89C]/40 px-4 pt-3 pb-6 space-y-3 shadow-xl">
             <a
-              href="#blogs-section"
-              onClick={() => {
+              href="/blogs"
+              onClick={(e) => {
+                e.preventDefault();
                 setMobileMenuOpen(false);
-                setActiveView('public');
+                navigatePublicRoute('blogs', '/blogs', 'blogs-section');
               }}
               className="block px-4 py-3 rounded-xl text-base font-semibold text-[#1B4332] hover:bg-[#EBF2EC]"
             >
               Blogs
             </a>
             <a
-              href="#feedback-section"
-              onClick={() => {
+              href="/reviews"
+              onClick={(e) => {
+                e.preventDefault();
                 setMobileMenuOpen(false);
-                setActiveView('public');
+                navigatePublicRoute('reviews', '/reviews', 'feedback-section');
               }}
               className="block px-4 py-3 rounded-xl text-base font-semibold text-[#1B4332] hover:bg-[#EBF2EC]"
             >
@@ -2070,7 +2242,7 @@ export default function App() {
                         <p className="text-xs sm:text-sm text-[#4A6155] mt-2 line-clamp-3">{blog.content}</p>
                       </div>
                       <button
-                        onClick={() => setActiveBlog(blog)}
+                        onClick={() => openBlog(blog)}
                         className="self-start text-xs font-extrabold text-[#1B4332] hover:text-[#2D6A4F] flex items-center gap-1 cursor-pointer"
                       >
                         <span>Read Full Guide</span>
@@ -2204,10 +2376,7 @@ export default function App() {
                 <div className="text-center pt-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setActiveView('public');
-                      window.history.replaceState(null, '', window.location.pathname);
-                    }}
+                    onClick={() => navigatePublicRoute('home', '/', null)}
                     className="text-xs font-semibold text-[#2D6A4F] hover:underline cursor-pointer"
                   >
                     ← Return to Public Website
@@ -2228,10 +2397,7 @@ export default function App() {
                 </div>
                 <div className="flex items-center gap-3">
                   <button
-                    onClick={() => {
-                      setActiveView('public');
-                      window.history.replaceState(null, '', window.location.pathname);
-                    }}
+                    onClick={() => navigatePublicRoute('home', '/', null)}
                     className="px-4 py-2.5 rounded-xl border border-[#95B89C] text-[#1B4332] text-xs font-bold hover:bg-[#EBF2EC] cursor-pointer"
                   >
                     View Live Site
@@ -3496,7 +3662,7 @@ export default function App() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 overflow-y-auto">
           <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden border border-[#95B89C]/60 my-auto">
             <button
-              onClick={() => setActiveBlog(null)}
+              onClick={closeBlog}
               className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-white/90 hover:bg-[#D8E6DB] text-[#1B4332] flex items-center justify-center shadow cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -3514,7 +3680,7 @@ export default function App() {
                 <span className="text-xs font-semibold text-[#526B5E]">By SOLAR OPTICS SOLUTION Editorial</span>
                 <button
                   onClick={() => {
-                    setActiveBlog(null);
+                    closeBlog();
                     openConsultation();
                   }}
                   className="bg-[#1B4332] text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer"
@@ -3577,17 +3743,38 @@ export default function App() {
               <h4 className="font-bold text-white text-sm mb-3">Quick Links</h4>
               <ul className="space-y-2 text-xs sm:text-sm">
                 <li>
-                  <a href="#subsidy-calculator" onClick={() => setActiveView('public')} className="hover:text-white">
+                  <a
+                    href="/subsidy-calculator"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigatePublicRoute('calculator', '/subsidy-calculator', 'subsidy-calculator');
+                    }}
+                    className="hover:text-white"
+                  >
                     PM Surya Ghar Calculator
                   </a>
                 </li>
                 <li>
-                  <a href="#feedback-section" onClick={() => setActiveView('public')} className="hover:text-white">
+                  <a
+                    href="/reviews"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigatePublicRoute('reviews', '/reviews', 'feedback-section');
+                    }}
+                    className="hover:text-white"
+                  >
                     Verified Customer Reviews
                   </a>
                 </li>
                 <li>
-                  <a href="#blogs-section" onClick={() => setActiveView('public')} className="hover:text-white">
+                  <a
+                    href="/blogs"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigatePublicRoute('blogs', '/blogs', 'blogs-section');
+                    }}
+                    className="hover:text-white"
+                  >
                     Solar Savings Blogs
                   </a>
                 </li>
